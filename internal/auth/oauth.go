@@ -67,7 +67,7 @@ func (c *ClaudeOAuthClient) AuthorizeURL() (authURL string, verifier string, sta
 		"state":                 {state},
 		"code_challenge":        {pkce.Challenge},
 		"code_challenge_method": {pkce.Method},
-		"redirect_uri":          {"urn:ietf:wg:oauth:2.0:oob"}, // Out-of-band redirect for CLI apps
+		"redirect_uri":          {"http://localhost"}, // Local callback for CLI apps
 	}
 
 	authURL = authorizationURL + "?" + params.Encode()
@@ -82,7 +82,7 @@ func (c *ClaudeOAuthClient) ExchangeCode(code, verifier string) (*TokenInfo, err
 		"grant_type":    {"authorization_code"},
 		"code":          {code},
 		"code_verifier": {verifier},
-		"redirect_uri":  {"urn:ietf:wg:oauth:2.0:oob"},
+		"redirect_uri":  {"http://localhost"},
 	}
 
 	req, err := http.NewRequest("POST", tokenURL, strings.NewReader(data.Encode()))
