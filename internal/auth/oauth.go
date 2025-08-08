@@ -268,6 +268,7 @@ func (c *ClaudeOAuthClient) TestConnection(providerID string) error {
 	}
 
 	req.Header.Set("Authorization", "Bearer "+accessToken)
+	req.Header.Set("anthropic-version", "2023-06-01")
 	req.Header.Set("anthropic-beta", anthropicBetaHeader)
 
 	resp, err := c.httpClient.Do(req)
