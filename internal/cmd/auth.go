@@ -257,10 +257,14 @@ func loginOAuth(cfg *config.Config, providerID string, cmd *cobra.Command) error
 	fmt.Printf("🔐 Starting OAuth authentication for %s...\n", providerID)
 	
 	// Generate authorization URL
-	authURL, verifier, err := oauthClient.AuthorizeURL()
+	authURL, verifier, state, err := oauthClient.AuthorizeURL()
 	if err != nil {
 		return fmt.Errorf("failed to generate authorization URL: %w", err)
 	}
+	
+	// For CLI applications, we don't need to validate state since there's no callback
+	// The state is included in the URL for Claude's OAuth server requirements
+	_ = state
 
 	// Open browser unless disabled
 	noBrowser, _ := cmd.Flags().GetBool("no-browser")

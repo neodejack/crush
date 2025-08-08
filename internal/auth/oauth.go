@@ -44,13 +44,19 @@ func NewClaudeOAuthClient() *ClaudeOAuthClient {
 	}
 }
 
-// AuthorizeURL generates the OAuth2 authorization URL with PKCE challenge.
-// Returns the authorization URL and PKCE verifier that must be stored for later use.
-func (c *ClaudeOAuthClient) AuthorizeURL() (authURL string, verifier string, err error) {
+// AuthorizeURL generates the OAuth2 authorization URL with PKCE challenge and state parameter.
+// Returns the authorization URL, PKCE verifier, and state that must be stored for later use.
+func (c *ClaudeOAuthClient) AuthorizeURL() (authURL string, verifier string, state string, err error) {
 	// Generate PKCE challenge
 	pkce, err := GeneratePKCE()
 	if err != nil {
-		return "", "", fmt.Errorf("failed to generate PKCE challenge: %w", err)
+		return "", "", "", fmt.Errorf("failed to generate PKCE challenge: %w", err)
+	}
+
+	// Generate state parameter for CSRF protection
+	state, err = GenerateState()
+	if err != nil {
+		return "", "", "", fmt.Errorf("failed to generate OAuth state: %w", err)
 	}
 
 	// Build authorization URL
@@ -58,13 +64,14 @@ func (c *ClaudeOAuthClient) AuthorizeURL() (authURL string, verifier string, err
 		"client_id":             {clientID},
 		"response_type":         {"code"},
 		"scope":                 {defaultScopes},
+		"state":                 {state},
 		"code_challenge":        {pkce.Challenge},
 		"code_challenge_method": {pkce.Method},
 		"redirect_uri":          {"urn:ietf:wg:oauth:2.0:oob"}, // Out-of-band redirect for CLI apps
 	}
 
 	authURL = authorizationURL + "?" + params.Encode()
-	return authURL, pkce.Verifier, nil
+	return authURL, pkce.Verifier, state, nil
 }
 
 // ExchangeCode exchanges an authorization code for access and refresh tokens.

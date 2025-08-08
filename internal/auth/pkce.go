@@ -37,3 +37,12 @@ func GeneratePKCE() (*PKCEChallenge, error) {
 		Method:    "S256",
 	}, nil
 }
+
+// GenerateState creates a cryptographically secure random state parameter for OAuth2.
+func GenerateState() (string, error) {
+	stateBytes := make([]byte, 32) // 32 bytes = 43 base64url chars
+	if _, err := rand.Read(stateBytes); err != nil {
+		return "", fmt.Errorf("failed to generate random bytes for OAuth state: %w", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(stateBytes), nil
+}
