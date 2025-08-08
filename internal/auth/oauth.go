@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -67,7 +68,7 @@ func (c *ClaudeOAuthClient) AuthorizeURL() (authURL string, verifier string, sta
 		"state":                 {state},
 		"code_challenge":        {pkce.Challenge},
 		"code_challenge_method": {pkce.Method},
-		"redirect_uri":          {"http://localhost"}, // Local callback for CLI apps
+		"redirect_uri":          {"https://console.anthropic.com/oauth/code/callback"}, // Official callback URL
 	}
 
 	authURL = authorizationURL + "?" + params.Encode()
@@ -76,22 +77,36 @@ func (c *ClaudeOAuthClient) AuthorizeURL() (authURL string, verifier string, sta
 
 // ExchangeCode exchanges an authorization code for access and refresh tokens.
 func (c *ClaudeOAuthClient) ExchangeCode(code, verifier string) (*TokenInfo, error) {
-	// Prepare token exchange request
-	data := url.Values{
-		"client_id":     {clientID},
-		"grant_type":    {"authorization_code"},
-		"code":          {code},
-		"code_verifier": {verifier},
-		"redirect_uri":  {"http://localhost"},
+	// Handle code format like OpenCode does - split by # to separate code and state
+	splits := strings.Split(code, "#")
+	actualCode := splits[0]
+	var state string
+	if len(splits) > 1 {
+		state = splits[1]
 	}
 
-	req, err := http.NewRequest("POST", tokenURL, strings.NewReader(data.Encode()))
+	// Prepare JSON request body like OpenCode
+	requestBody := map[string]string{
+		"code":          actualCode,
+		"state":         state,
+		"grant_type":    "authorization_code",
+		"client_id":     clientID,
+		"redirect_uri":  "https://console.anthropic.com/oauth/code/callback",
+		"code_verifier": verifier,
+	}
+
+	jsonData, err := json.Marshal(requestBody)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal request body: %w", err)
+	}
+
+	req, err := http.NewRequest("POST", tokenURL, bytes.NewReader(jsonData))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create token exchange request: %w", err)
 	}
 
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("anthropic-beta", anthropicBetaHeader)
+	req.Header.Set("Content-Type", "application/json")
+	// Note: OpenCode doesn't set the anthropic-beta header for token exchange
 
 	// Execute request
 	resp, err := c.httpClient.Do(req)
@@ -131,19 +146,25 @@ func (c *ClaudeOAuthClient) ExchangeCode(code, verifier string) (*TokenInfo, err
 
 // RefreshToken uses a refresh token to obtain new access and refresh tokens.
 func (c *ClaudeOAuthClient) RefreshToken(refreshToken string) (*TokenInfo, error) {
-	data := url.Values{
-		"client_id":     {clientID},
-		"grant_type":    {"refresh_token"},
-		"refresh_token": {refreshToken},
+	// Prepare JSON request body like OpenCode
+	requestBody := map[string]string{
+		"grant_type":    "refresh_token",
+		"refresh_token": refreshToken,
+		"client_id":     clientID,
 	}
 
-	req, err := http.NewRequest("POST", tokenURL, strings.NewReader(data.Encode()))
+	jsonData, err := json.Marshal(requestBody)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal refresh request body: %w", err)
+	}
+
+	req, err := http.NewRequest("POST", tokenURL, bytes.NewReader(jsonData))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create refresh token request: %w", err)
 	}
 
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("anthropic-beta", anthropicBetaHeader)
+	req.Header.Set("Content-Type", "application/json")
+	// Note: OpenCode doesn't set the anthropic-beta header for token refresh
 
 	// Execute request
 	resp, err := c.httpClient.Do(req)

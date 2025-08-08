@@ -280,7 +280,8 @@ func loginOAuth(cfg *config.Config, providerID string, cmd *cobra.Command) error
 	fmt.Println("1. Open this URL in your browser:")
 	fmt.Printf("   %s\n", authURL)
 	fmt.Println("2. Authorize the application")
-	fmt.Println("3. Copy the authorization code from the localhost page or URL bar")
+	fmt.Println("3. Copy the authorization code from the callback page")
+	fmt.Println("   (Look for the code displayed on the page after authorization)")
 	
 	// Get authorization code from user
 	scanner := bufio.NewScanner(os.Stdin)
