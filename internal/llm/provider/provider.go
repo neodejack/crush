@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/charmbracelet/catwalk/pkg/catwalk"
+	"github.com/charmbracelet/crush/internal/auth"
 	"github.com/charmbracelet/crush/internal/config"
 	"github.com/charmbracelet/crush/internal/llm/tools"
 	"github.com/charmbracelet/crush/internal/message"
@@ -154,6 +155,19 @@ func NewProvider(cfg config.ProviderConfig, opts ...ProviderClientOption) (Provi
 		resolvedExtraHeaders[key] = resolvedValue
 	}
 
+	// Handle OAuth authentication if configured
+	if cfg.AuthMethod == "oauth" {
+		// Import auth package at the top of file
+		oauthHeaders, err := getOAuthHeaders(cfg.ID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get OAuth headers for provider %s: %w", cfg.ID, err)
+		}
+		// Merge OAuth headers with existing extra headers (OAuth headers take precedence)
+		for key, value := range oauthHeaders {
+			resolvedExtraHeaders[key] = value
+		}
+	}
+
 	clientOptions := providerClientOptions{
 		baseURL:            cfg.BaseURL,
 		config:             cfg,
@@ -202,4 +216,23 @@ func NewProvider(cfg config.ProviderConfig, opts ...ProviderClientOption) (Provi
 		}, nil
 	}
 	return nil, fmt.Errorf("provider not supported: %s", cfg.Type)
+}
+
+// getOAuthHeaders retrieves OAuth authentication headers for a provider.
+func getOAuthHeaders(providerID string) (map[string]string, error) {
+	oauthClient := auth.NewClaudeOAuthClient()
+	
+	// Get valid access token (this will handle refresh automatically)
+	accessToken, err := oauthClient.GetValidAccessToken(providerID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get OAuth access token: %w", err)
+	}
+	
+	// Return headers required for OAuth authentication
+	headers := map[string]string{
+		"Authorization":   "Bearer " + accessToken,
+		"anthropic-beta":  "oauth-2025-04-20",
+	}
+	
+	return headers, nil
 }
